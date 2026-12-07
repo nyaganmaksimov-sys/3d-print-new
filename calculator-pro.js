@@ -61,6 +61,29 @@ function calc(){const product=products[$('cp-product').value],method=$('cp-metho
  `;document.head.appendChild(css);
 })();
 
+
+/* Service-specific quotation controls; existing print rates remain unchanged. */
+(()=>{
+const root=document.querySelector('.calc-box'), task=document.getElementById('orderTask');if(!root||!task)return;
+const services={print:'3D-печать FDM',resin:'Фотополимерная печать',cnc:'ЧПУ-фрезеровка',scan:'3D-сканирование',cad:'3D-моделирование',air:'Аэрография',canvas:'Художественная мастерская',souvenir:'Сувенирная продукция'};
+const fields={
+cnc:[['Материал',['Дерево','Пластик','Композит','Уточнить']],['Габариты, мм','text'],['Толщина, мм','number'],['Количество','number'],['Исходные данные',['Чертёж','3D-модель','Образец','Требуется разработка']]],
+scan:[['Габариты объекта, мм','text'],['Количество объектов','number'],['Результат',['Полигональная модель','Скан для обратного проектирования','Уточнить']],['Требования к точности','text']],
+cad:[['Тип модели',['Техническая деталь','Декоративная модель','Макет','Другое']],['Габариты, мм','text'],['Исходные данные',['Образец','Эскиз','Чертёж','Фотографии']],['Формат результата',['STL','STEP','OBJ','Уточнить']]],
+air:[['Изделие','text'],['Размер поверхности','text'],['Тип оформления',['Однотонная окраска','Рисунок','Сложная роспись']],['Количество','number']],
+canvas:[['Размер работы, см','text'],['Техника',['Живопись','Графика','Декоративная работа','Уточнить']],['Сюжет и стиль','text'],['Желаемый срок','text']]
+};
+const bar=document.createElement('div');bar.className='service-calc-selector';bar.innerHTML='<label for="serviceCalcMode">Выберите услугу</label><select id="serviceCalcMode">'+Object.entries(services).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select>';root.before(bar);
+const original=[...root.children];const panel=document.createElement('div');panel.className='quote-fields';const result=document.createElement('div');result.className='calc-result quote-result';result.innerHTML='<div class="calc-label">ИНДИВИДУАЛЬНЫЙ РАСЧЁТ</div><h3>Стоимость после уточнения</h3><p class="calc-note">Передайте параметры специалисту. Мы уточним технологию, сроки и стоимость.</p><button type="button" class="btn btn-primary" id="quoteRequest">Отправить параметры в заявку →</button>';root.append(panel,result);
+const mode=bar.querySelector('select');let active='print';
+function summary(){return ['Услуга: '+services[active],...Array.from(panel.querySelectorAll('input,select')).map(el=>el.dataset.label+': '+(el.value.trim()||'Не указано'))].join('\n')}
+function select(key){if(!services[key])return;active=key;mode.value=key;const custom=!!fields[key];original.forEach(el=>el.hidden=custom);panel.hidden=result.hidden=!custom;panel.replaceChildren();if(custom){fields[key].forEach(([label,spec])=>{const wrap=document.createElement('label');wrap.textContent=label;let el;if(Array.isArray(spec)){el=document.createElement('select');spec.forEach(v=>el.add(new Option(v,v)))}else{el=document.createElement('input');el.type=spec;if(spec==='number'){el.min='1';el.value='1'}else el.placeholder='Укажите значение'}el.dataset.label=label;wrap.append(el);panel.append(wrap)})}else{document.querySelector('[data-product="'+(key==='souvenir'?'souvenir':'detail')+'"]')?.click();document.querySelector('[data-method="'+(key==='resin'?'sla':'fdm')+'"]')?.click()}}
+window.artprintSelectService=select;window.artprintQuoteData=()=>fields[active]?{service:services[active],summary:summary()}:null;
+mode.addEventListener('change',()=>select(mode.value));
+result.querySelector('button').onclick=()=>{task.value=summary();task.dataset.userEdited='true';document.getElementById('order').scrollIntoView({behavior:'smooth'});task.focus({preventScroll:true})};
+const style=document.createElement('style');style.textContent='.service-calc-selector{margin-bottom:20px;max-width:520px}.service-calc-selector select,.quote-fields input,.quote-fields select{width:100%;padding:12px;border:1px solid #cdd8e2;border-radius:8px;background:white;color:#17232f}.quote-fields{display:grid;grid-template-columns:1fr 1fr;gap:16px}.quote-fields label{margin:0}.quote-fields input,.quote-fields select{display:block;margin-top:6px}.calc-box [hidden]{display:none!important}.quote-result h3{font-size:28px;line-height:1.2;margin:16px 0}@media(max-width:600px){.quote-fields{grid-template-columns:1fr}}';document.head.append(style);select('print');
+})();
+
 /* EmailJS integration for the order form. */
 (()=>{
 'use strict';
@@ -117,6 +140,7 @@ function text(id){
 /* ---------- Calculator data ---------- */
 
 function getCalculatorData(){
+ const quote=window.artprintQuoteData?.();if(quote)return {productLabel:quote.service,methodLabel:quote.service,materialLabel:'Уточняется',qty:'Уточняется',price:'Индивидуальный расчёт',range:'',dims:'См. параметры заявки',fillLabel:'—',finish:'—',printLabel:'—'};
 
   const product = value('cp-product');
   const method = value('cp-method');
@@ -208,6 +232,7 @@ function getCalculatorData(){
 /* ---------- Build task text ---------- */
 
 function buildCalculatorTask(){
+ const quote=window.artprintQuoteData?.();if(quote)return 'Заявка на 3D-печать\n'+quote.summary+'\nСтоимость: индивидуальный расчёт';
 
   const c = getCalculatorData();
 
