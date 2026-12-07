@@ -65,7 +65,30 @@
       .catalog-search>span{font-size:24px!important}
     }
   `;
-  document.head.appendChild(style);
+  style.textContent += `
+    body{background:#fff!important;color:#202326!important}
+    .header{background:#202326!important;grid-template-columns:auto 1fr auto!important}
+    .header .brand{grid-column:1!important;justify-content:flex-start!important}
+    .header nav{grid-column:2!important;justify-content:center!important}
+    .header .header-btn{background:#f36b28!important;color:#171717!important}
+    .catalog-hero h1 em,.catalog-attribution a{color:#b74610!important}
+    .catalog-hero p,.catalog-search-status,.catalog-attribution{color:#626970!important}
+    .catalog-search-status strong{color:#202326!important}
+    .catalog-search,.catalog-attribution,.catalog-back,.catalog-search-empty{background:#f4f5f5!important;color:#202326!important;border-color:#dce0e3!important;box-shadow:none!important}
+    .catalog-search input{color:#202326!important}
+    .catalog-search>span{color:#b74610!important}
+    .filters button{background:#fff!important;color:#202326!important;border-color:#dce0e3!important}
+    .filters button.active{background:#b74610!important;color:#fff!important;box-shadow:none!important}
+    .catalog-grid .product{background:#fff!important;color:#202326!important;border:1px solid #dce0e3!important;box-shadow:none!important;border-radius:4px!important}
+    .catalog-grid .product h3{color:#202326!important}
+    .catalog-grid .product p,.model-credit{color:#626970!important}
+    .catalog-order-main{background:#b74610!important;color:#fff!important;border-color:#b74610!important}
+    .catalog-order-main span{color:#fff!important}
+    .catalog-model-link{color:#202326!important;border-color:#dce0e3!important}
+    footer{background:#202326!important;color:#eee!important}
+    @media(max-width:760px){.header{grid-template-columns:1fr auto!important}.header .brand{grid-column:1!important}.header .header-btn{grid-column:2!important}}
+    `;
+    document.head.appendChild(style);
 
   // Use the new banner logo in the centered catalog header and footer.
   document.querySelectorAll('.header .brand img, footer img').forEach(img => {
@@ -114,7 +137,8 @@
       card.classList.toggle('catalog-search-hidden', !ok);
       if (ok) matches++;
     });
-    if(statusStrong) statusStrong.textContent = query ? `Найдено: ${matches}` : `Всего: ${cards.length}`;
+    const statusText = query ? `Найдено: ${matches}` : `Всего: ${cards.length}`;
+    if(statusStrong && statusStrong.textContent !== statusText) statusStrong.textContent = statusText;
     empty.classList.toggle('show', Boolean(query) && matches === 0);
     if(clear) clear.style.visibility = input.value ? 'visible' : 'hidden';
   };
@@ -125,7 +149,5 @@
   observer.observe(grid,{childList:true,subtree:true});
   run();
 
-  const theme = document.createElement('script');
-  theme.src = 'theme.js?v=20260828-1';
-  document.body.appendChild(theme);
+
 })();
