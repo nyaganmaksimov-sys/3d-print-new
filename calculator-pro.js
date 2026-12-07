@@ -77,10 +77,10 @@ const bar=document.createElement('div');bar.className='service-calc-selector';ba
 const original=[...root.children];const panel=document.createElement('div');panel.className='quote-fields';const result=document.createElement('div');result.className='calc-result quote-result';result.innerHTML='<div class="calc-label">ИНДИВИДУАЛЬНЫЙ РАСЧЁТ</div><h3>Стоимость после уточнения</h3><p class="calc-note">Передайте параметры специалисту. Мы уточним технологию, сроки и стоимость.</p><button type="button" class="btn btn-primary" id="quoteRequest">Отправить параметры в заявку →</button>';root.append(panel,result);
 const mode=bar.querySelector('select');let active='print';
 function summary(){return ['Услуга: '+services[active],...Array.from(panel.querySelectorAll('input,select')).map(el=>el.dataset.label+': '+(el.value.trim()||'Не указано'))].join('\n')}
-function select(key){if(!services[key])return;active=key;mode.value=key;const custom=!!fields[key];original.forEach(el=>el.hidden=custom);panel.hidden=result.hidden=!custom;panel.replaceChildren();if(custom){fields[key].forEach(([label,spec])=>{const wrap=document.createElement('label');wrap.textContent=label;let el;if(Array.isArray(spec)){el=document.createElement('select');spec.forEach(v=>el.add(new Option(v,v)))}else{el=document.createElement('input');el.type=spec;if(spec==='number'){el.min='1';el.value='1'}else el.placeholder='Укажите значение'}el.dataset.label=label;wrap.append(el);panel.append(wrap)})}else{document.querySelector('[data-product="'+(key==='souvenir'?'souvenir':'detail')+'"]')?.click();document.querySelector('[data-method="'+(key==='resin'?'sla':'fdm')+'"]')?.click()}}
+function select(key){if(!services[key])return;active=key;mode.value=key;const orderService=document.getElementById('orderService');if(orderService)orderService.value=key;const custom=!!fields[key];original.forEach(el=>el.hidden=custom);panel.hidden=result.hidden=!custom;panel.replaceChildren();if(custom){fields[key].forEach(([label,spec])=>{const wrap=document.createElement('label');wrap.textContent=label;let el;if(Array.isArray(spec)){el=document.createElement('select');spec.forEach(v=>el.add(new Option(v,v)))}else{el=document.createElement('input');el.type=spec;if(spec==='number'){el.min='1';el.value='1'}else el.placeholder='Укажите значение'}el.dataset.label=label;wrap.append(el);panel.append(wrap)})}else{document.querySelector('[data-product="'+(key==='souvenir'?'souvenir':'detail')+'"]')?.click();document.querySelector('[data-method="'+(key==='resin'?'sla':'fdm')+'"]')?.click()}}
 window.artprintSelectService=select;window.artprintQuoteData=()=>fields[active]?{service:services[active],summary:summary()}:null;
 mode.addEventListener('change',()=>select(mode.value));
-result.querySelector('button').onclick=()=>{task.value=summary();task.dataset.userEdited='true';document.getElementById('order').scrollIntoView({behavior:'smooth'});task.focus({preventScroll:true})};
+result.querySelector('button').onclick=()=>{const include=document.getElementById('orderIncludeCalc');if(include)include.checked=true;task.dataset.userEdited='true';document.getElementById('order').scrollIntoView({behavior:'smooth'});task.focus({preventScroll:true})};
 const style=document.createElement('style');style.textContent='.service-calc-selector{margin-bottom:20px;max-width:520px}.service-calc-selector select,.quote-fields input,.quote-fields select{width:100%;padding:12px;border:1px solid #cdd8e2;border-radius:8px;background:white;color:#17232f}.quote-fields{display:grid;grid-template-columns:1fr 1fr;gap:16px}.quote-fields label{margin:0}.quote-fields input,.quote-fields select{display:block;margin-top:6px}.calc-box [hidden]{display:none!important}.quote-result h3{font-size:28px;line-height:1.2;margin:16px 0}@media(max-width:600px){.quote-fields{grid-template-columns:1fr}}';document.head.append(style);select('print');
 })();
 
@@ -323,8 +323,8 @@ async function sendOrder(form){
   const taskField =
     document.getElementById('orderTask');
 
-  const calculatorTask =
-    buildCalculatorTask();
+  const includeCalc = !!document.getElementById('orderIncludeCalc')?.checked;
+  const calculatorTask = includeCalc ? buildCalculatorTask() : '';
 
   if(!name || !contact){
 
@@ -333,59 +333,25 @@ async function sendOrder(form){
     return;
   }
 
-  /*
-   * Всегда получаем свежие данные калькулятора.
-   */
-
-  let userTask = '';
-
-  if(taskField){
-
-    userTask = taskField.value.trim();
-
-    /*
-     * Если поле уже содержит автоматически созданную
-     * информацию — не дублируем её.
-     */
-
-    if(userTask.startsWith('Заявка на 3D-печать')){
-
-      const marker = '\n\nПожелания клиента:';
-
-      const markerPosition =
-        userTask.indexOf(marker);
-
-      if(markerPosition !== -1){
-
-        userTask =
-          userTask
-            .slice(markerPosition + marker.length)
-            .trim();
-
-      }else{
-
-        userTask = '';
-
-      }
-    }
+  const serviceElement=document.getElementById('orderService');
+  const service=serviceElement?.selectedOptions[0]?.textContent || 'Не выбрана';
+  const userTask=taskField?.value.trim()||'';
+  const links=value('orderFileLinks').split(/\s+/).filter(Boolean);
+  if(links.some(link=>{try{return !['https:','http:'].includes(new URL(link).protocol)}catch{return true}})){
+    alert('Укажите корректные ссылки на файлы, начиная с https://');return;
   }
-
-  const finalTask =
-    userTask
-      ? calculatorTask +
-        '\n\nПожелания клиента:\n' +
-        userTask
-      : calculatorTask;
-
-  /*
-   * Обновляем поле формы перед отправкой.
-   */
-
-  if(taskField){
-
-    taskField.value = finalTask;
-
-  }
+  const ref='AP-'+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)).slice(0,8).toUpperCase();
+  const finalTask=[
+    'Заявка '+ref,'Услуга: '+service,
+    'Количество: '+(value('orderQuantity')||'Уточнить'),
+    'Желаемый срок: '+(value('orderDeadline')||'По согласованию'),
+    userTask?'Техническое задание:\n'+userTask:'',
+    links.length?'Ссылки на материалы:\n'+links.join('\n'):'',
+    value('orderFileNames')?'Файлы для последующей передачи: '+value('orderFileNames'):'',
+    calculatorTask?'Расчёт:\n'+calculatorTask:''
+  ].filter(Boolean).join('\n\n');
+  const status=document.getElementById('orderStatus');
+  if(status)status.textContent='Отправляем заявку…';
 
   if(button){
 
@@ -400,7 +366,7 @@ async function sendOrder(form){
 
   try{
 
-    const c = getCalculatorData();
+    const c = includeCalc ? getCalculatorData() : {productLabel:service,methodLabel:service,materialLabel:'Уточняется',qty:value('orderQuantity'),price:'По согласованию',range:'',dims:'См. техническое задание',fillLabel:'—',finish:'—',printLabel:'—'};
 
     /*
      * Если пользователь указал email,
@@ -477,15 +443,16 @@ model_url: window.__catalogModelUrl || '',
         'ЗАЯВКА ОТПРАВЛЕНА ✓';
     }
 
-    alert(
-      'Заявка успешно отправлена. Спасибо! Мы свяжемся с вами для уточнения деталей.'
-    );
+    if(status)status.textContent='Заявка '+ref+' отправлена. Сохрани этот номер для связи с нами.';
 
     /*
      * Очищаем форму только после успешной отправки.
      */
 
     form.reset();
+    if(document.getElementById('orderFileList'))document.getElementById('orderFileList').textContent='';
+    window.__catalogModel='';window.__catalogModelUrl='';
+    try{localStorage.removeItem('3dprint_catalog_order')}catch{}
 
     if(taskField){
 
@@ -541,11 +508,7 @@ model_url: window.__catalogModelUrl || '',
         || 'ОТПРАВИТЬ ЗАЯВКУ →';
     }
 
-    alert(
-      'Не удалось отправить заявку.\n\n' +
-      'Ошибка EmailJS: ' +
-      errorText
-    );
+    if(status)status.textContent='Не удалось отправить заявку. Введённые данные сохранены в форме. Повторите отправку или свяжитесь с нами.';
 
   }
 
@@ -574,57 +537,16 @@ function bind(){
 
   bindTaskEditing();
 
-  /*
-   * Первоначально заполняем "Задачу"
-   * данными калькулятора.
-   */
-
-  updateOrderTask();
-
-  /*
-   * Следим за изменениями калькулятора.
-   *
-   * calculator-pro.js пересчитывает значения
-   * при изменении параметров.
-   *
-   * Здесь периодически синхронизируем
-   * поле "Задача".
-   */
-
-  let lastCalculatorState = '';
-
-  setInterval(()=>{
-
-    const currentState =
-      buildCalculatorTask();
-
-    if(currentState === lastCalculatorState){
-
-      return;
-    }
-
-    lastCalculatorState =
-      currentState;
-
-    const taskField =
-      document.getElementById('orderTask');
-
-    if(!taskField) return;
-
-    /*
-     * Если пользователь ещё не начал
-     * редактировать поле — обновляем его.
-     */
-
-    if(taskField.dataset.userEdited !== 'true'){
-
-      taskField.value =
-        currentState;
-
-    }
-
-  },500);
-
+  const orderService=document.getElementById('orderService');
+  const include=document.getElementById('orderIncludeCalc');
+  orderService?.addEventListener('change',()=>{if(include)include.checked=false});
+  document.querySelector('.calc-box')?.addEventListener('click',e=>{if(e.target.closest('.calc-order')&&include){include.checked=true;if(orderService)orderService.value=document.getElementById('serviceCalcMode')?.value||'print'}});
+  include?.addEventListener('change',()=>{if(include.checked&&orderService)orderService.value=document.getElementById('serviceCalcMode')?.value||'print'});
+  const fileInput=document.getElementById('orderFiles'),fileNames=document.getElementById('orderFileNames'),fileList=document.getElementById('orderFileList');
+  fileInput?.addEventListener('change',()=>{const names=Array.from(fileInput.files||[],f=>f.name);if(fileNames)fileNames.value=names.join(', ');if(fileList)fileList.textContent=names.length?'Выбраны: '+names.join(', ')+'. Сами файлы нужно передать по ссылке или email.':''});
+  const links=document.getElementById('orderFileLinks');
+  const copy=document.getElementById('orderCopy');
+  copy?.addEventListener('click',async()=>{const lines=['Заявка 3D-ARTPRINT','Услуга: '+(orderService?.selectedOptions[0]?.textContent||''),'Имя: '+value('orderName'),'Контакт: '+value('orderContact'),'Количество: '+value('orderQuantity'),'Срок: '+value('orderDeadline'),value('orderTask'),value('orderFileLinks'),include?.checked?buildCalculatorTask():''].filter(Boolean).join('\n');try{await navigator.clipboard.writeText(lines);document.getElementById('orderStatus').textContent='Техническое задание скопировано.'}catch{document.getElementById('orderStatus').textContent='Не удалось скопировать автоматически. Скопируйте текст из полей формы.'}});
   /*
    * Перехватываем отправку формы
    * до старого обработчика index.html.
