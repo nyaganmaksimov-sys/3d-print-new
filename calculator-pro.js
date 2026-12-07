@@ -11,12 +11,12 @@ const data={
  sublimation:{name:'Сублимационная печать',icon:'🎨',materials:{mug:['Кружка 330 мл',390,0],tshirt:['Футболка белая',750,0],oversize:['Футболка oversize',1100,0],puzzle:['Пазл сувенирный',450,0]},machine:0,setup:150}
 };
 const products={
- detail:{name:'Техническая деталь',icon:'⚙️',methods:['fdm','sla','sls','mjf'],shape:.32},
- housing:{name:'Корпус / кожух',icon:'📦',methods:['fdm','sla','sls','mjf'],shape:.24},
- prototype:{name:'Прототип',icon:'🧪',methods:['fdm','sla','sls','mjf'],shape:.28},
- figure:{name:'Фигурка / модель',icon:'🗿',methods:['fdm','sla','sls','mjf'],shape:.18},
- decor:{name:'Декор / интерьер',icon:'🏠',methods:['fdm','sla','sls','mjf'],shape:.22},
- spare:{name:'Запчасть',icon:'🔧',methods:['fdm','sla','sls','mjf'],shape:.30},
+ detail:{name:'Техническая деталь',icon:'⚙️',methods:['fdm','sla'],shape:.32},
+ housing:{name:'Корпус / кожух',icon:'📦',methods:['fdm','sla'],shape:.24},
+ prototype:{name:'Прототип',icon:'🧪',methods:['fdm','sla'],shape:.28},
+ figure:{name:'Фигурка / модель',icon:'🗿',methods:['fdm','sla'],shape:.18},
+ decor:{name:'Декор / интерьер',icon:'🏠',methods:['fdm','sla'],shape:.22},
+ spare:{name:'Запчасть',icon:'🔧',methods:['fdm','sla'],shape:.30},
  souvenir:{name:'Сувенирная продукция',icon:'🎁',methods:['fdm','sublimation'],shape:.20}
 };
 const productOptions=Object.entries(products).map(([v,p])=>`<button type="button" class="cp-choice" data-product="${v}"><span class="cp-choice-icon">${p.icon}</span><span>${p.name}</span></button>`).join('');
@@ -45,7 +45,7 @@ function updateMaterials(){const m=$('cp-method').value;const mats=Object.entrie
 function setActive(selector,attr,value){document.querySelectorAll(selector).forEach(b=>b.classList.toggle('active',b.dataset[attr]===value));}
 function calc(){const product=products[$('cp-product').value],method=$('cp-method').value,mat=$('cp-material').value,qty=Math.max(1,+$('cp-qty').value||1);let total=0,materialCost=0,work=0,setup=0,discount=0;
  if(method==='sublimation'){const base=data[method].materials[mat][1];const print=$('cp-print').value;const printMult=print==='large'?1.18:print==='double'?1.32:1;const baseCost=base*printMult;discount=qty>=50?.22:qty>=20?.16:qty>=10?.10:qty>=5?.05:0;const unit=baseCost*(1-discount);materialCost=unit*.72;work=unit*.28;setup=qty>1?120:150;total=Math.max(300,unit*qty+setup);}
- else {const l=Math.max(10,+$('cp-l').value||100),w=Math.max(10,+$('cp-w').value||80),h=Math.max(1,+$('cp-h').value||40),fill=+$('cp-fill').value;const volume=l*w*h*product.shape;const effectiveVolume=volume*(.35+fill*.65);const density=data[method].materials[mat][2];const grams=Math.max(8,effectiveVolume/1000*density);const rate=data[method].materials[mat][1];materialCost=grams*rate;const hours=Math.max(.35,grams/(method==='fdm'?28:method==='sla'?22:55));work=data[method].machine*hours;setup=data[method].setup;const finish=1+(+$('cp-finish').value||0);const raw=(materialCost+work+setup)*finish;discount=qty>=100?.38:qty>=50?.30:qty>=20?.22:qty>=10?.14:qty>=5?.08:0;total=Math.max(method==='fdm'?350:500,raw*(1-discount));}
+ else {const l=Math.max(10,+$('cp-l').value||100),w=Math.max(10,+$('cp-w').value||80),h=Math.max(1,+$('cp-h').value||40),fill=+$('cp-fill').value;const volume=l*w*h*product.shape;const effectiveVolume=volume*(.35+fill*.65);const density=data[method].materials[mat][2];const grams=Math.max(8,effectiveVolume/1000*density);const rate=data[method].materials[mat][1];materialCost=grams*rate;const hours=Math.max(.35,grams/(method==='fdm'?28:method==='sla'?22:55));work=data[method].machine*hours;setup=data[method].setup;const finish=1+(+$('cp-finish').value||0);const raw=(materialCost+work+setup)*finish;discount=qty>=100?.38:qty>=50?.30:qty>=20?.22:qty>=10?.14:qty>=5?.08:0;total=Math.max(method==='fdm'?350:500,raw*qty*(1-discount));}
  const low=total*.88,high=total*1.15;const per=total/qty;$('cp-price').innerHTML=`${money(total).replace(' ₽','')} <span>₽</span>`;$('cp-range').textContent=`Ориентир: ${money(low)} — ${money(high)} · ${money(per)} / шт.`;
  const rows=[['Изделие',product.name],['Метод',data[method].name],['Материал / основа',data[method].materials[mat][0]],['Материал',money(materialCost)],['Работа / печать',money(work)],['Подготовка',money(setup)]];if(discount)rows.push(['Скидка за тираж',`−${Math.round(discount*100)}%`]);$('cp-breakdown').innerHTML=rows.map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('');}
  document.querySelectorAll('[data-product]').forEach(b=>b.addEventListener('click',()=>{$('cp-product').value=b.dataset.product;updateProducts();calc()}));
@@ -429,10 +429,7 @@ model_url: window.__catalogModelUrl || '',
 
     };
 
-    console.log(
-      'EmailJS template params:',
-      templateParams
-    );
+    
 
     const api =
       await loadEmailJS();
