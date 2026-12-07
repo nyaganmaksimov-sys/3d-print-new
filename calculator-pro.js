@@ -92,6 +92,22 @@ const SERVICE_ID = 'service_6xflt2a';
 const TEMPLATE_ID = 'template_yju0736';
 const PUBLIC_KEY = 'n8hebGkPhnnvLzaWu';
 
+// Switch only after manager inbox and server-side anti-abuse checks are ready.
+const WEB_INTAKE_ENABLED = false;
+const WEB_INTAKE_URL = 'https://a4print-hub-api.onrender.com/api/v1/artprint/web-requests';
+let pendingWebRequest = null;
+async function submitWebRequest(payload){
+  const fingerprint=JSON.stringify(payload);
+  if(!pendingWebRequest || pendingWebRequest.fingerprint!==fingerprint){
+    pendingWebRequest={fingerprint,key:crypto.randomUUID()};
+  }
+  const key=pendingWebRequest.key;
+  const response=await fetch(WEB_INTAKE_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,request_key:key}),signal:AbortSignal.timeout(25000),cache:'no-store',credentials:'omit'});
+  const data=await response.json();
+  if(!response.ok||data.success!==true||data.request_key!==key)throw new Error('Не удалось подтвердить регистрацию заявки в системе.');
+  pendingWebRequest=null;
+  return key;
+}
 let emailReady = null;
 
 /* ---------- EmailJS ---------- */
@@ -313,6 +329,7 @@ async function sendOrder(form){
 
   const button =
     form.querySelector('button[type="submit"]');
+  if(button?.disabled)return;
 
   const name =
     value('orderName');
@@ -340,7 +357,7 @@ async function sendOrder(form){
   if(links.some(link=>{try{return !['https:','http:'].includes(new URL(link).protocol)}catch{return true}})){
     alert('Укажите корректные ссылки на файлы, начиная с https://');return;
   }
-  const ref='AP-'+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)).slice(0,8).toUpperCase();
+  let ref='AP-'+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)).slice(0,8).toUpperCase();
   const finalTask=[
     'Заявка '+ref,'Услуга: '+service,
     'Количество: '+(value('orderQuantity')||'Уточнить'),
@@ -422,20 +439,18 @@ model_url: window.__catalogModelUrl || '',
 
     
 
-    const api =
-      await loadEmailJS();
-
-    const response =
-      await api.send(
-        SERVICE_ID,
-        TEMPLATE_ID,
-        templateParams
-      );
-
-    console.log(
-      'EmailJS success:',
-      response
-    );
+    if(WEB_INTAKE_ENABLED){
+      const qty=value('orderQuantity');
+      const key=await submitWebRequest({
+        name,contact,service:serviceElement?.value||'other',
+        task:[userTask,value('orderFileNames')?'Файлы для последующей передачи: '+value('orderFileNames'):'',calculatorTask?'Предварительный расчёт:\n'+calculatorTask:''].filter(Boolean).join('\n\n')||'Требуется консультация',
+        quantity:qty?Number(qty):null,desired_date:value('orderDeadline')||null,file_links:links
+      });
+      ref='AP-'+key.toUpperCase();
+    }else{
+      const api=await loadEmailJS();
+      await api.send(SERVICE_ID,TEMPLATE_ID,templateParams);
+    }
 
     if(button){
 
