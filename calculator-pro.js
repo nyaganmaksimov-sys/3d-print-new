@@ -94,7 +94,7 @@ const PUBLIC_KEY = 'n8hebGkPhnnvLzaWu';
 
 // Switch only after manager inbox and server-side anti-abuse checks are ready.
 const WEB_INTAKE_ENABLED = true;
-const WEB_INTAKE_URL = 'https://a4print-hub-api.onrender.com/api/v1/artprint/web-requests';
+const WEB_INTAKE_URL = window.ARTPRINT_WEB_INTAKE_URL || 'https://a4print-hub-api.onrender.com/api/v1/artprint/web-requests';
 let pendingWebRequest = null;
 async function submitWebRequest(payload){
   const fingerprint=JSON.stringify(payload);
@@ -104,7 +104,10 @@ async function submitWebRequest(payload){
   const key=pendingWebRequest.key;
   const response=await fetch(WEB_INTAKE_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,request_key:key}),signal:AbortSignal.timeout(25000),cache:'no-store',credentials:'omit'});
   const data=await response.json();
-  if(!response.ok||data.success!==true||data.request_key!==key)throw new Error('Не удалось подтвердить регистрацию заявки в системе.');
+  if(!response.ok||data.success!==true||data.request_key!==key){
+    const messages={INVALID_REQUEST:'Проверьте количество, срок и ссылки на файлы.',RATE_LIMIT:'Слишком много запросов. Повторите отправку позже.',INTAKE_DISABLED:'Приём заявок временно отключён.',INTAKE_UNAVAILABLE:'Сервис заявок временно недоступен.',DATABASE_UNAVAILABLE:'Сервис заявок временно недоступен.',ORIGIN_DENIED:'Адрес сайта не разрешён сервером.'};
+    throw new Error(messages[data.error]||'Не удалось подтвердить регистрацию заявки в системе.');
+  }
   pendingWebRequest=null;
   return key;
 }
@@ -354,7 +357,11 @@ async function sendOrder(form){
   const service=serviceElement?.selectedOptions[0]?.textContent || 'Не выбрана';
   const userTask=taskField?.value.trim()||'';
   const links=value('orderFileLinks').split(/\s+/).filter(Boolean);
-  if(links.some(link=>{try{return new URL(link).protocol!=='https:'}catch{return true}})){
+  const qty=value('orderQuantity');
+  const quantity=qty?Number(qty):null;
+  if(quantity!==null&&(!Number.isInteger(quantity)||quantity<1||quantity>100000)){alert('Количество должно быть целым числом от 1 до 100 000.');return;}
+  if(links.length>20){alert('Допускается не более 20 ссылок.');return;}
+  if(links.some(link=>{try{const u=new URL(link);return u.protocol!=='https:'||!!u.username||!!u.password||link.length>1000}catch{return true}})){
     alert('Укажите корректные ссылки на файлы, начиная с https://');return;
   }
   let ref='AP-'+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)).slice(0,8).toUpperCase();
@@ -440,11 +447,13 @@ model_url: window.__catalogModelUrl || '',
     
 
     if(WEB_INTAKE_ENABLED){
-      const qty=value('orderQuantity');
+      const catalogTask=[window.__catalogModel?'Модель из каталога: '+String(window.__catalogModel):'',window.__catalogModelUrl?'Адрес модели: '+String(window.__catalogModelUrl):''].filter(Boolean).join('\n');
+      const task=[userTask,catalogTask,value('orderFileNames')?'Файлы для последующей передачи: '+value('orderFileNames'):'',calculatorTask?'Предварительный расчёт:\n'+calculatorTask:''].filter(Boolean).join('\n\n')||'Требуется консультация';
+      if(task.length>10000)throw new Error('Сократите техническое задание и список файлов до 10 000 символов.');
       const key=await submitWebRequest({
         name,contact,service:serviceElement?.value||'other',
-        task:[userTask,value('orderFileNames')?'Файлы для последующей передачи: '+value('orderFileNames'):'',calculatorTask?'Предварительный расчёт:\n'+calculatorTask:''].filter(Boolean).join('\n\n')||'Требуется консультация',
-        quantity:qty?Number(qty):null,desired_date:value('orderDeadline')||null,file_links:links
+        task,
+        quantity,desired_date:value('orderDeadline')||null,file_links:links
       });
       ref='AP-'+key.toUpperCase();
     }else{
@@ -523,7 +532,7 @@ model_url: window.__catalogModelUrl || '',
         || 'ОТПРАВИТЬ ЗАЯВКУ →';
     }
 
-    if(status)status.textContent='Не удалось отправить заявку. Введённые данные сохранены в форме. Повторите отправку или свяжитесь с нами.';
+    if(status)status.textContent='Не удалось отправить заявку. '+errorText+' Введённые данные сохранены в форме. Повторите отправку или свяжитесь с нами.';
 
   }
 
