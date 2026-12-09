@@ -93,7 +93,7 @@ const TEMPLATE_ID = 'template_yju0736';
 const PUBLIC_KEY = 'n8hebGkPhnnvLzaWu';
 
 // Switch only after manager inbox and server-side anti-abuse checks are ready.
-const WEB_INTAKE_ENABLED = false;
+const WEB_INTAKE_ENABLED = true;
 const WEB_INTAKE_URL = 'https://a4print-hub-api.onrender.com/api/v1/artprint/web-requests';
 let pendingWebRequest = null;
 async function submitWebRequest(payload){
@@ -354,7 +354,7 @@ async function sendOrder(form){
   const service=serviceElement?.selectedOptions[0]?.textContent || 'Не выбрана';
   const userTask=taskField?.value.trim()||'';
   const links=value('orderFileLinks').split(/\s+/).filter(Boolean);
-  if(links.some(link=>{try{return !['https:','http:'].includes(new URL(link).protocol)}catch{return true}})){
+  if(links.some(link=>{try{return new URL(link).protocol!=='https:'}catch{return true}})){
     alert('Укажите корректные ссылки на файлы, начиная с https://');return;
   }
   let ref='AP-'+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)).slice(0,8).toUpperCase();
@@ -495,7 +495,7 @@ model_url: window.__catalogModelUrl || '',
   }catch(error){
 
     console.error(
-      'EmailJS error:',
+      'Order intake error:',
       error
     );
 
@@ -510,7 +510,7 @@ model_url: window.__catalogModelUrl || '',
       || 'Неизвестная ошибка';
 
     console.error(
-      'EmailJS error details:',
+      'Order intake error details:',
       errorText
     );
 
